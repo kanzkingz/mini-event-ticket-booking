@@ -1,5 +1,6 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose'
 import { HydratedDocument } from 'mongoose'
+import { ALL_ROLES } from '@mini/shared'
 import type { Role, UserDto } from '@mini/shared'
 
 @Schema({ collection: 'users', timestamps: true })
@@ -13,8 +14,8 @@ export class User {
   @Prop({ required: true, trim: true })
   name: string
 
-  @Prop({ type: String, enum: ['user', 'admin'], default: 'user' })
-  role: Role
+  @Prop({ type: [{ type: String, enum: ALL_ROLES }], default: ['user'] })
+  roles: Role[]
 
   createdAt: Date
 }
@@ -26,6 +27,6 @@ export const toUserDto = (u: UserDocument): UserDto => ({
   id: u._id.toString(),
   email: u.email,
   name: u.name,
-  role: u.role,
+  roles: u.roles,
   createdAt: u.createdAt?.toISOString(),
 })

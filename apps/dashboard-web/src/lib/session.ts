@@ -1,4 +1,5 @@
 import 'server-only'
+import { hasRole } from '@mini/shared'
 import type { UserDto } from '@mini/shared'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
@@ -15,6 +16,6 @@ export async function requireAdmin(): Promise<UserDto> {
     if (e instanceof ApiError && e.status === 401) redirect('/login')
     throw e
   }
-  if (user.role !== 'admin') redirect('/login?error=not-admin')
+  if (!hasRole(user, 'admin')) redirect('/login?error=not-admin')
   return user
 }

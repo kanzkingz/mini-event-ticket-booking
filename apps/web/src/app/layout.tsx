@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { hasRole } from '@mini/shared'
 import Link from 'next/link'
 
 import { logoutAction } from './actions'
@@ -34,7 +35,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                   </Link>
                   <span className="text-[var(--muted)]">
                     {user.name}
-                    {user.role === 'admin' && ' (admin)'}
+                    {hasRole(user, 'admin') && ' (admin)'}
                   </span>
                   <form action={logoutAction}>
                     <button className="rounded-lg border border-[var(--line)] px-3 py-1.5 hover:bg-black/5">

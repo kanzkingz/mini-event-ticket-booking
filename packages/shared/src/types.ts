@@ -1,10 +1,14 @@
-export type Role = 'user' | 'admin';
+export const ALL_ROLES = ['user', 'admin'] as const;
+export type Role = (typeof ALL_ROLES)[number];
+
+export const hasRole = (u: { roles?: Role[] } | null | undefined, role: Role) =>
+  !!u?.roles?.includes(role);
 
 export interface UserDto {
   id: string;
   email: string;
   name: string;
-  role: Role;
+  roles: Role[];
   createdAt?: string;
 }
 
@@ -16,7 +20,7 @@ export interface AuthResult {
 export interface JwtPayload {
   sub: string;
   email: string;
-  role: Role;
+  roles: Role[];
 }
 
 export interface EventDto {
@@ -151,4 +155,10 @@ export interface AdminOverview {
 /** Admin booking row: booking + who made it (joined at the gateway, not in Mongo). */
 export interface AdminBookingDto extends BookingDto {
   user: { name: string; email: string } | null
+}
+
+export interface SetRolesPayload {
+  userId: string;
+  roles: Role[];
+  actorId: string;
 }

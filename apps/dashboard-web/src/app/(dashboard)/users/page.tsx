@@ -1,14 +1,16 @@
 import type { Paginated, UserDto } from '@mini/shared'
 
+import { RolesEditor } from '@/components/roles-editor'
 import { Card, PageHeader, Pagination, td, th } from '@/components/ui'
 import { api } from '@/lib/api'
 import { formatDate } from '@/lib/format'
+import { requireAdmin } from '@/lib/session'
 
 export default async function UsersPage({ searchParams }: { searchParams: Promise<{ search?: string; page?: string }> }) {
   const { search, page = '1' } = await searchParams
   const q = new URLSearchParams({ page, limit: '20' })
   if (search) q.set('search', search)
-  const data = await api<Paginated<UserDto>>(`/admin/users?${q}`)
+  const [me, data] = await Promise.all([requireAdmin(), api<Paginated<UserDto>>(`/admin/users?${q}`)])
 
   return (
     <div className="space-y-6">
@@ -28,7 +30,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
             <tr className="border-b border-[var(--line)]">
               <th className={th}>Name</th>
               <th className={th}>Email</th>
-              <th className={th}>Role</th>
+              <th className={th}>Roles</th>
               <th className={th}>Joined</th>
               <th className={th}>User ID</th>
             </tr>
@@ -39,9 +41,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
                 <td className={`${td} font-medium`}>{u.name}</td>
                 <td className={td}>{u.email}</td>
                 <td className={td}>
-                  <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${u.role === 'admin' ? 'bg-violet-100 text-violet-800' : 'bg-zinc-100 text-zinc-700'}`}>
-                    {u.role}
-                  </span>
+                  <RolesEditor key={u.roles.join()} userId={u.id} roles={u.roles} isSelf={u.id === me.id} />
                 </td>
                 <td className={`${td} whitespace-nowrap`}>{u.createdAt ? formatDate(u.createdAt) : '–'}</td>
                 <td className={`${td} font-mono text-xs text-[var(--muted)]`}>{u.id}</td>

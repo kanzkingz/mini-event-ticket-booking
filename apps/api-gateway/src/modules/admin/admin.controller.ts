@@ -1,12 +1,21 @@
-import { Controller, Get, Inject, Query } from '@nestjs/common'
+import { Body, Controller, Get, Inject, Param, Patch, Query } from '@nestjs/common'
 import { ClientProxy } from '@nestjs/microservices'
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger'
 import { AUTH, BOOKINGS, CLIENTS, EVENTS } from '@mini/shared'
-import type { AdminBookingDto, AdminOverview, BookingDto, BookingStats, EventDto, Paginated, UserDto } from '@mini/shared'
+import type {
+  AdminBookingDto,
+  AdminOverview,
+  BookingDto,
+  BookingStats,
+  EventDto,
+  JwtPayload,
+  Paginated,
+  UserDto,
+} from '@mini/shared'
 
-import { Roles } from '../../decorators/auth.decorator'
+import { CurrentUser, Roles } from '../../decorators/auth.decorator'
 import { call } from '../../utils/rpc'
-import { ListBookingsQueryDto, ListUsersQueryDto } from './dto/admin.dto'
+import { ListBookingsQueryDto, ListUsersQueryDto, SetRolesDto } from './dto/admin.dto'
 
 /** Admin-only reads for the dashboard. The overview fans out to three services in parallel. */
 @ApiTags('admin')
@@ -51,5 +60,10 @@ export class AdminController {
   @Get('users')
   users(@Query() query: ListUsersQueryDto) {
     return call<Paginated<UserDto>>(this.authClient, AUTH.LIST_USERS, query)
+  }
+
+  @Patch('users/:id/roles')
+  setRoles(@Param('id') id: string, @Body() dto: SetRolesDto, @CurrentUser() me: JwtPayload) {
+    return call<UserDto>(this.authClient, AUTH.SET_ROLES, { userId: id, roles: dto.roles, actorId: me.sub })
   }
 }

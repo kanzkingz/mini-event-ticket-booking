@@ -1,6 +1,7 @@
 'use server'
 
-import type { AuthResult, EventDto } from '@mini/shared'
+import { ALL_ROLES, hasRole } from '@mini/shared'
+import type { AuthResult, EventDto, Role } from '@mini/shared'
 import { revalidatePath } from 'next/cache'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
@@ -18,7 +19,7 @@ export async function loginAction(_: FormState, form: FormData): Promise<FormSta
       method: 'POST',
       body: JSON.stringify({ email: form.get('email'), password: form.get('password') }),
     })
-    if (res.user.role !== 'admin') return { error: 'This account is not an admin' }
+    if (!hasRole(res.user, 'admin')) return { error: 'This account is not an admin' }
     ;(await cookies()).set(TOKEN_COOKIE, res.accessToken, {
       httpOnly: true,
       sameSite: 'lax',
@@ -67,5 +68,16 @@ export async function deleteEventAction(id: string): Promise<FormState> {
     return { error: errorOf(e) }
   }
   revalidatePath('/events')
+  return {}
+}
+
+export async function setRolesAction(userId: string, _: FormState, form: FormData): Promise<FormState> {
+  const roles = ALL_ROLES.filter((r) => form.get(r) === 'on') as Role[]
+  try {
+    await api(`/admin/users/${userId}/roles`, { method: 'PATCH', body: JSON.stringify({ roles }) })
+  } catch (e) {
+    return { error: errorOf(e) }
+  }
+  revalidatePath('/users')
   return {}
 }

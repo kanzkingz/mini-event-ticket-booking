@@ -2,14 +2,18 @@ import {
   CanActivate,
   ExecutionContext,
   ForbiddenException,
+  Inject,
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common'
 import { Reflector } from '@nestjs/core'
 import { JwtService } from '@nestjs/jwt'
-import type { JwtPayload, Role } from '@mini/shared'
+import { ClientProxy } from '@nestjs/microservices'
+import { AUTH, CLIENTS } from '@mini/shared'
+import type { JwtPayload, Role, UserDto } from '@mini/shared'
 
 import { IS_PUBLIC, ROLES } from '../../constants'
+import { call } from '../../utils/rpc'
 
 /** Global guard: every route needs a valid Bearer token unless marked @Public(). */
 @Injectable()
@@ -17,6 +21,7 @@ export class JwtAuthGuard implements CanActivate {
   constructor(
     private readonly jwt: JwtService,
     private readonly reflector: Reflector,
+    @Inject(CLIENTS.AUTH) private readonly authClient: ClientProxy,
   ) {}
 
   async canActivate(ctx: ExecutionContext): Promise<boolean> {
@@ -32,8 +37,13 @@ export class JwtAuthGuard implements CanActivate {
       throw new UnauthorizedException('Invalid or expired token')
     }
 
-    const roles = this.reflector.getAllAndOverride<Role[]>(ROLES, targets)
-    if (roles?.length && !roles.includes(req.user.role)) {
+    // Role checks use the user's current roles, not the token's copy,
+    // so a revoked role takes effect at once instead of when the JWT expires.
+    const required = this.reflector.getAllAndOverride<Role[]>(ROLES, targets)
+    if (!required?.length) return true
+    const user = await call<UserDto>(this.authClient, AUTH.PROFILE, { userId: req.user.sub })
+    req.user.roles = user.roles
+    if (!required.some((r) => user.roles.includes(r))) {
       throw new ForbiddenException('Insufficient role')
     }
     return true

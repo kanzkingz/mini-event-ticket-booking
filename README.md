@@ -153,12 +153,19 @@ It sends 60 concurrent bookings at a 10-seat event and asserts that exactly 10 s
 | GET | `/api/admin/overview` | admin |
 | GET | `/api/admin/bookings?status=&eventId=&page=&limit=` | admin |
 | GET | `/api/admin/users?search=&page=&limit=` | admin |
+| PATCH | `/api/admin/users/:id/roles` `{ roles: ('user' \| 'admin')[] }` | admin |
 
 **Admin rules**
 - **Overview:** the gateway calls auth, event and booking services in parallel and combines the results.
 - **Booking users:** the bookings list gets each booking's user name and email from auth-service in one call. There's no cross-database join.
 - **Changing `totalSeats`:** done in one atomic pipeline update. The seats already taken are kept, and it is refused if the new total is below them.
 - **Deleting an event:** only allowed while no seats are taken. Booking history keeps its `eventSnapshot`.
+
+**Roles**
+- **Multiple roles:** a user has `roles: Role[]`, with valid roles listed in `ALL_ROLES` in `@mini/shared`. Signups get `['user']` and the seeded admin gets `['admin', 'user']`.
+- **Checks:** `@Roles(...)` passes if the user has any one of the listed roles. On those routes the guard reads the user's current roles from auth-service instead of the JWT, so a role change applies straight away.
+- **Setting roles:** the list must be non-empty and contain only known roles. An admin can't remove their own admin role.
+- **Migration:** on startup, auth-service converts old single-`role` user documents to `roles`.
 
 ## Layout
 
