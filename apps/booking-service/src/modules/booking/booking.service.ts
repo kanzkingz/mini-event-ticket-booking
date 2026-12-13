@@ -8,12 +8,17 @@ import { BOOKING_EVENTS, CLIENTS, EVENTS } from '@mini/shared'
 import type {
   BookingDto,
   BookingEvent,
+  BookingStats,
+  BookingStatus,
   CreateBookingPayload,
   EventDto,
+  ListBookingsQuery,
+  Paginated,
   PayBookingPayload,
 } from '@mini/shared'
 
 import { RPC_TIMEOUT_MS } from '../../constants'
+import { toPage } from '../../utils/pagination'
 import { assertObjectId, rethrowRpc, rpcError } from '../../utils/rpc-error'
 import { Booking, BookingDocument, toBookingDto } from './booking.schema'
 
@@ -94,6 +99,93 @@ export class BookingService {
     // FAILED is picked up by event-service, which puts the seats back on sale
     this.publish(success ? BOOKING_EVENTS.CONFIRMED : BOOKING_EVENTS.FAILED, booking)
     return toBookingDto(booking)
+  }
+
+  /* ---------- admin ---------- */
+
+  async listAll(query: ListBookingsQuery): Promise<Paginated<BookingDto>> {
+    const { page, limit, skip } = toPage(query)
+    const filter: Record<string, unknown> = {}
+    if (query.status) filter.status = query.status
+    if (query.eventId) {
+      assertObjectId(query.eventId, 'event id')
+      filter.eventId = query.eventId
+    }
+    const [items, total] = await Promise.all([
+      this.bookingModel.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit),
+      this.bookingModel.countDocuments(filter),
+    ])
+    return { items: items.map(toBookingDto), total, page, limit }
+  }
+
+  async stats(): Promise<BookingStats> {
+    const DAYS = 14
+    const tz = 'Asia/Bangkok'
+    const since = new Date(Date.now() - DAYS * 86_400_000)
+    const [agg] = await this.bookingModel.aggregate([
+      {
+        $facet: {
+          byStatus: [
+            {
+              $group: {
+                _id: '$status',
+                count: { $sum: 1 },
+                tickets: { $sum: '$quantity' },
+                revenue: { $sum: '$totalPrice' },
+              },
+            },
+          ],
+          daily: [
+            { $match: { createdAt: { $gte: since } } },
+            {
+              $group: {
+                _id: { $dateToString: { date: '$createdAt', format: '%Y-%m-%d', timezone: tz } },
+                bookings: { $sum: 1 },
+                revenue: {
+                  $sum: { $cond: [{ $eq: ['$status', 'CONFIRMED'] }, '$totalPrice', 0] },
+                },
+              },
+            },
+          ],
+          perEvent: [
+            { $match: { status: 'CONFIRMED' } },
+            {
+              $group: {
+                _id: '$eventId',
+                title: { $last: '$eventSnapshot.title' },
+                tickets: { $sum: '$quantity' },
+                revenue: { $sum: '$totalPrice' },
+              },
+            },
+            { $sort: { tickets: -1 } },
+            { $limit: 10 },
+          ],
+        },
+      },
+    ])
+
+    const byStatus = Object.fromEntries(
+      (['PENDING', 'CONFIRMED', 'FAILED'] as BookingStatus[]).map((st) => {
+        const row = agg.byStatus.find((r: any) => r._id === st)
+        return [st, { count: row?.count ?? 0, tickets: row?.tickets ?? 0, revenue: row?.revenue ?? 0 }]
+      }),
+    ) as BookingStats['byStatus']
+
+    // fill missing days with zeros so the chart has a continuous axis
+    const fmt = new Intl.DateTimeFormat('en-CA', { timeZone: tz })
+    const daily = Array.from({ length: DAYS }, (_, i) => {
+      const date = fmt.format(new Date(Date.now() - (DAYS - 1 - i) * 86_400_000))
+      const row = agg.daily.find((r: any) => r._id === date)
+      return { date, bookings: row?.bookings ?? 0, revenue: row?.revenue ?? 0 }
+    })
+
+    const perEvent = agg.perEvent.map((r: any) => ({
+      eventId: r._id,
+      title: r.title,
+      tickets: r.tickets,
+      revenue: r.revenue,
+    }))
+    return { byStatus, daily, perEvent }
   }
 
   private publish(pattern: string, b: BookingDocument) {

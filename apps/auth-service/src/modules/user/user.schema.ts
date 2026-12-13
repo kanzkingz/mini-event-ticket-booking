@@ -15,6 +15,8 @@ export class User {
 
   @Prop({ type: String, enum: ['user', 'admin'], default: 'user' })
   role: Role
+
+  createdAt: Date
 }
 
 export type UserDocument = HydratedDocument<User>
@@ -25,4 +27,5 @@ export const toUserDto = (u: UserDocument): UserDto => ({
   email: u.email,
   name: u.name,
   role: u.role,
+  createdAt: u.createdAt?.toISOString(),
 })

@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Inject, Param, Post } from '@nestjs/common'
+import { Body, Controller, Delete, Get, Inject, Param, Patch, Post } from '@nestjs/common'
 import { ClientProxy } from '@nestjs/microservices'
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger'
 import { CLIENTS, EVENTS } from '@mini/shared'
@@ -6,7 +6,7 @@ import type { EventDto } from '@mini/shared'
 
 import { Public, Roles } from '../../decorators/auth.decorator'
 import { call } from '../../utils/rpc'
-import { CreateEventDto } from './dto/event.dto'
+import { CreateEventDto, UpdateEventDto } from './dto/event.dto'
 
 @ApiTags('events')
 @Controller('events')
@@ -30,5 +30,19 @@ export class EventController {
   @Post()
   create(@Body() dto: CreateEventDto) {
     return call<EventDto>(this.eventClient, EVENTS.CREATE, dto)
+  }
+
+  @ApiBearerAuth()
+  @Roles('admin')
+  @Patch(':id')
+  update(@Param('id') eventId: string, @Body() dto: UpdateEventDto) {
+    return call<EventDto>(this.eventClient, EVENTS.UPDATE, { ...dto, eventId })
+  }
+
+  @ApiBearerAuth()
+  @Roles('admin')
+  @Delete(':id')
+  remove(@Param('id') eventId: string) {
+    return call<{ deleted: true }>(this.eventClient, EVENTS.DELETE, { eventId })
   }
 }

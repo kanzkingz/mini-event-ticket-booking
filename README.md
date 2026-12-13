@@ -3,7 +3,8 @@
 A small event ticketing system: **Next.js (App Router)**, an **API Gateway**, three **NestJS microservices**, and **MongoDB** with one database per service. Services talk over **TCP** for request-response and over **Redis Pub/Sub** for events.
 
 ```
-Browser ──HTTP──▶ web (Next.js, :3000)      JWT kept in an HTTP-only cookie; Server Components + Server Actions
+Browser ──HTTP──▶ web (Next.js, :3000)            JWT kept in an HTTP-only cookie; Server Components + Server Actions
+        ──HTTP──▶ dashboard-web (Next.js, :3100)  admin only: stats, events CRUD, all bookings, users
                      │ HTTP (server-side only)
                      ▼
                api-gateway (:4000/api)       JWT guard · ValidationPipe · RpcException → HTTP filter · Swagger /docs
@@ -21,6 +22,7 @@ Browser ──HTTP──▶ web (Next.js, :3000)      JWT kept in an HTTP-only c
 | App | Role | Transport | DB |
 |---|---|---|---|
 | `apps/web` | Event list (Server Component), event detail + booking, login/register, my bookings | HTTP → gateway | – |
+| `apps/dashboard-web` | Admin dashboard: overview stats and charts, create/edit/delete events, every booking (filter by status or event), users | HTTP → gateway | – |
 | `apps/api-gateway` | Single entry point, JWT check, routes to services, maps errors to HTTP | HTTP in / TCP out | – |
 | `apps/auth-service` | Register, login, issue JWT, profile | TCP | `auth_db.users` |
 | `apps/event-service` | List/get/create events, **atomic seat reservation**, release seats | TCP + Redis sub | `event_db.events` |
@@ -42,15 +44,16 @@ pnpm install
 
 # 3. Create the env files (first time only)
 for d in auth-service event-service booking-service api-gateway; do cp apps/$d/.env.example apps/$d/.env; done
-cp apps/web/.env.example apps/web/.env.local
+for d in web dashboard-web; do cp apps/$d/.env.example apps/$d/.env.local; done
 
-# 4. Run all five apps
+# 4. Run all six apps
 pnpm dev
 ```
 
 Then open:
 
 - 🌐 **Web:** http://localhost:3000. Create an account on the sign-up page.
+- 📊 **Admin dashboard:** http://localhost:3100. Sign in with `ADMIN_EMAIL` / `ADMIN_PASSWORD` from `apps/auth-service/.env`.
 - 🔌 **API:** http://localhost:4000/api
 - 📖 **Swagger:** http://localhost:4000/docs
 
@@ -74,17 +77,17 @@ Run these from the project root.
 | --- | --- |
 | `pnpm install` | Install dependencies for every app |
 | `pnpm infra:up` / `pnpm infra:down` | Start / stop MongoDB and Redis in Docker |
-| `pnpm dev` | Run all five apps in this terminal |
+| `pnpm dev` | Run all six apps in this terminal |
 | `pnpm tabs` | Open one terminal tab per app (macOS) |
 | `pnpm tabs:backend` | Tabs for the four NestJS apps only |
-| `pnpm tabs:frontend` | Tab for the Next.js app only |
+| `pnpm tabs:frontend` | Tabs for the two Next.js apps only |
 | `pnpm build:all` | Build every app |
 | `pnpm test:oversell` | Concurrency test against the running stack |
 | `pnpm --filter api-gateway start:dev` | Run one NestJS app (run `pnpm build:shared` first) |
 | `pnpm --filter web dev` | Run the Next.js app |
 | `pnpm --filter web add <pkg>` | Add a package to one app |
 
-**Start order** when running apps one by one: `pnpm build:shared`, then `auth-service`, `event-service` and `booking-service`, then `api-gateway`, then `web`.
+**Start order** when running apps one by one: `pnpm build:shared`, then `auth-service`, `event-service` and `booking-service`, then `api-gateway`, then `web` and `dashboard-web`.
 
 **Health check:** `curl http://localhost:4000/api/health`
 
@@ -118,10 +121,10 @@ It sends 60 concurrent bookings at a 10-seat event and asserts that exactly 10 s
 
 | Pattern | Kind | Handler |
 |---|---|---|
-| `auth.register` / `auth.login` / `auth.profile` | request-response (TCP) | auth-service |
-| `event.list` / `event.get` / `event.create` | request-response (TCP) | event-service |
+| `auth.register` / `auth.login` / `auth.profile` / `auth.list_users` / `auth.find_users` | request-response (TCP) | auth-service |
+| `event.list` / `event.get` / `event.create` / `event.update` / `event.delete` | request-response (TCP) | event-service |
 | `event.reserve_seats` / `event.release_seats` | request-response (TCP) | event-service |
-| `booking.create` / `booking.list_mine` / `booking.get` / `booking.pay` | request-response (TCP) | booking-service |
+| `booking.create` / `booking.list_mine` / `booking.get` / `booking.pay` / `booking.list_all` / `booking.stats` | request-response (TCP) | booking-service |
 | `booking.created` / `booking.confirmed` | event (Redis) | booking-service Notify |
 | `booking.failed` | event (Redis) | booking-service Notify + event-service (release seats) |
 
@@ -146,6 +149,16 @@ It sends 60 concurrent bookings at a 10-seat event and asserts that exactly 10 s
 | POST / GET | `/api/bookings` | user |
 | GET | `/api/bookings/:id` | user (own) |
 | POST | `/api/bookings/:id/pay` `{ success: boolean }` | user (own) |
+| PATCH / DELETE | `/api/events/:id` | admin |
+| GET | `/api/admin/overview` | admin |
+| GET | `/api/admin/bookings?status=&eventId=&page=&limit=` | admin |
+| GET | `/api/admin/users?search=&page=&limit=` | admin |
+
+**Admin rules**
+- **Overview:** the gateway calls auth, event and booking services in parallel and combines the results.
+- **Booking users:** the bookings list gets each booking's user name and email from auth-service in one call. There's no cross-database join.
+- **Changing `totalSeats`:** done in one atomic pipeline update. The seats already taken are kept, and it is refused if the new total is below them.
+- **Deleting an event:** only allowed while no seats are taken. Booking history keeps its `eventSnapshot`.
 
 ## Layout
 

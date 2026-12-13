@@ -3,12 +3,16 @@ export const AUTH = {
   REGISTER: 'auth.register',
   LOGIN: 'auth.login',
   PROFILE: 'auth.profile',
+  LIST_USERS: 'auth.list_users',
+  FIND_USERS: 'auth.find_users',
 } as const;
 
 export const EVENTS = {
   LIST: 'event.list',
   GET: 'event.get',
   CREATE: 'event.create',
+  UPDATE: 'event.update',
+  DELETE: 'event.delete',
   RESERVE_SEATS: 'event.reserve_seats',
   RELEASE_SEATS: 'event.release_seats',
 } as const;
@@ -18,6 +22,8 @@ export const BOOKINGS = {
   LIST_MINE: 'booking.list_mine',
   GET: 'booking.get',
   PAY: 'booking.pay',
+  LIST_ALL: 'booking.list_all',
+  STATS: 'booking.stats',
 } as const;
 
 /** Fire-and-forget event patterns (Redis Pub/Sub). */

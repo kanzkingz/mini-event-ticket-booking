@@ -61,13 +61,21 @@ services:
       AUTH_SERVICE_HOST: auth-service
       EVENT_SERVICE_HOST: event-service
       BOOKING_SERVICE_HOST: booking-service
-      CORS_ORIGIN: http://localhost:3000
+      CORS_ORIGIN: http://localhost:3000,http://localhost:3100
 
   web:
-    build: { context: ., dockerfile: docker/web.Dockerfile }
+    build: { context: ., dockerfile: docker/web.Dockerfile, args: { APP: web } }
     restart: unless-stopped
     depends_on: [api-gateway]
     ports: ["3000:3000"]
+    environment:
+      API_URL: http://api-gateway:4000/api
+
+  dashboard-web:
+    build: { context: ., dockerfile: docker/web.Dockerfile, args: { APP: dashboard-web } }
+    restart: unless-stopped
+    depends_on: [api-gateway]
+    ports: ["3100:3000"]
     environment:
       API_URL: http://api-gateway:4000/api
 

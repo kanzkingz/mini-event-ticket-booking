@@ -1,7 +1,7 @@
 import { Controller } from '@nestjs/common'
 import { MessagePattern, Payload } from '@nestjs/microservices'
 import { BOOKINGS } from '@mini/shared'
-import type { CreateBookingPayload, PayBookingPayload } from '@mini/shared'
+import type { CreateBookingPayload, ListBookingsQuery, PayBookingPayload } from '@mini/shared'
 
 import { BookingService } from './booking.service'
 
@@ -27,5 +27,15 @@ export class BookingMicroservice {
   @MessagePattern(BOOKINGS.PAY)
   pay(@Payload() payload: PayBookingPayload) {
     return this.bookingService.pay(payload)
+  }
+
+  @MessagePattern(BOOKINGS.LIST_ALL)
+  listAll(@Payload() query: ListBookingsQuery) {
+    return this.bookingService.listAll(query)
+  }
+
+  @MessagePattern(BOOKINGS.STATS)
+  stats() {
+    return this.bookingService.stats()
   }
 }

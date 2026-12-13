@@ -5,6 +5,7 @@ export interface UserDto {
   email: string;
   name: string;
   role: Role;
+  createdAt?: string;
 }
 
 export interface AuthResult {
@@ -97,4 +98,57 @@ export interface BookingEvent {
 export interface RpcErrorBody {
   statusCode: number;
   message: string;
+}
+
+/* ---- admin ---- */
+export interface Paginated<T> {
+  items: T[]
+  total: number
+  page: number
+  limit: number
+}
+
+export interface PageQuery {
+  page?: number
+  limit?: number
+}
+
+export interface ListUsersQuery extends PageQuery {
+  search?: string
+}
+
+export interface ListBookingsQuery extends PageQuery {
+  status?: BookingStatus
+  eventId?: string
+}
+
+export interface UpdateEventPayload extends Partial<CreateEventPayload> {
+  eventId: string
+}
+
+export interface StatusStat {
+  count: number
+  tickets: number
+  revenue: number
+}
+
+export interface BookingStats {
+  byStatus: Record<BookingStatus, StatusStat>
+  /** last 14 days (Asia/Bangkok), oldest first */
+  daily: { date: string; bookings: number; revenue: number }[]
+  /** confirmed sales per event, best first */
+  perEvent: { eventId: string; title: string; tickets: number; revenue: number }[]
+}
+
+export interface AdminOverview {
+  users: number
+  events: number
+  totalSeats: number
+  seatsTaken: number
+  bookings: BookingStats
+}
+
+/** Admin booking row: booking + who made it (joined at the gateway, not in Mongo). */
+export interface AdminBookingDto extends BookingDto {
+  user: { name: string; email: string } | null
 }

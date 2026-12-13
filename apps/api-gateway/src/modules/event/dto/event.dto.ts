@@ -1,3 +1,4 @@
+import { PartialType } from '@nestjs/swagger'
 import { Type } from 'class-transformer'
 import {
   IsDateString,
@@ -41,3 +42,5 @@ export class CreateEventDto {
   @Max(100000)
   totalSeats: number
 }
+
+export class UpdateEventDto extends PartialType(CreateEventDto) {}

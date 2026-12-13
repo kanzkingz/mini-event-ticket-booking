@@ -1,9 +1,9 @@
 #!/bin/bash
 # Opens a new terminal window with one tab per service, each running in dev mode.
 #
-#   ./scripts/open-terminals.sh                      # all 5 apps
+#   ./scripts/open-terminals.sh                      # all 6 apps
 #   ./scripts/open-terminals.sh backend              # auth, event, booking services + api-gateway
-#   ./scripts/open-terminals.sh frontend             # web
+#   ./scripts/open-terminals.sh frontend             # web, dashboard-web
 #   ./scripts/open-terminals.sh api-gateway web      # any apps by name
 #
 # Uses iTerm2 (one window, a tab per service) when it is installed,
@@ -14,12 +14,12 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 
 BACKEND=(auth-service event-service booking-service api-gateway)
-FRONTEND=(web)
+FRONTEND=(web dashboard-web)
 
 dev_command() {
   case "$1" in
     auth-service | event-service | booking-service | api-gateway) echo "pnpm start:dev" ;;
-    web) echo "pnpm dev" ;;
+    web | dashboard-web) echo "pnpm dev" ;;
     *) return 1 ;;
   esac
 }
@@ -58,7 +58,7 @@ for s in "${services[@]}"; do
   if [[ ! -d "$ROOT/apps/$s/node_modules" ]]; then
     echo "Note: $s has no node_modules yet. Run 'pnpm install:all' first." >&2
   fi
-  if [[ ! -f "$ROOT/apps/$s/.env" && $s != web ]]; then
+  if [[ ! -f "$ROOT/apps/$s/.env" && $s != web && $s != dashboard-web ]]; then
     echo "Note: apps/$s/.env is missing. Copy it from .env.example." >&2
   fi
 done

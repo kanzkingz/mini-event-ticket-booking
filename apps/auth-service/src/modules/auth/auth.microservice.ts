@@ -1,7 +1,7 @@
 import { Controller } from '@nestjs/common'
 import { MessagePattern, Payload } from '@nestjs/microservices'
 import { AUTH } from '@mini/shared'
-import type { LoginPayload, RegisterPayload } from '@mini/shared'
+import type { ListUsersQuery, LoginPayload, RegisterPayload } from '@mini/shared'
 
 import { AuthService } from './auth.service'
 
@@ -22,5 +22,15 @@ export class AuthMicroservice {
   @MessagePattern(AUTH.PROFILE)
   profile(@Payload() payload: { userId: string }) {
     return this.authService.profile(payload.userId)
+  }
+
+  @MessagePattern(AUTH.LIST_USERS)
+  listUsers(@Payload() query: ListUsersQuery) {
+    return this.authService.listUsers(query)
+  }
+
+  @MessagePattern(AUTH.FIND_USERS)
+  findUsers(@Payload() payload: { ids: string[] }) {
+    return this.authService.findUsers(payload.ids ?? [])
   }
 }

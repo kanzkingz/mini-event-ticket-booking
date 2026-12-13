@@ -5,6 +5,7 @@ import type {
   BookingEvent,
   CreateEventPayload,
   ReserveSeatsPayload,
+  UpdateEventPayload,
 } from '@mini/shared'
 
 import { EventService } from './event.service'
@@ -26,6 +27,16 @@ export class EventMicroservice {
   @MessagePattern(EVENTS.CREATE)
   create(@Payload() payload: CreateEventPayload) {
     return this.eventService.create(payload)
+  }
+
+  @MessagePattern(EVENTS.UPDATE)
+  update(@Payload() payload: UpdateEventPayload) {
+    return this.eventService.update(payload)
+  }
+
+  @MessagePattern(EVENTS.DELETE)
+  remove(@Payload() payload: { eventId: string }) {
+    return this.eventService.remove(payload.eventId)
   }
 
   @MessagePattern(EVENTS.RESERVE_SEATS)

@@ -6,6 +6,7 @@ import type {
   CreateEventPayload,
   EventDto,
   ReserveSeatsPayload,
+  UpdateEventPayload,
 } from '@mini/shared'
 
 import { assertObjectId, rpcError } from '../../utils/rpc-error'
@@ -48,6 +49,54 @@ export class EventService implements OnModuleInit {
       availableSeats: payload.totalSeats,
     })
     return toEventDto(event)
+  }
+
+  /**
+   * Edit an event. Changing totalSeats keeps the seats already taken:
+   * available = newTotal - taken, and it is refused if newTotal < taken.
+   * Done as one pipeline update so a concurrent booking can't slip in between.
+   */
+  async update({ eventId, ...changes }: UpdateEventPayload): Promise<EventDto> {
+    assertObjectId(eventId, 'event id')
+    const set: Record<string, unknown> = {}
+    for (const k of ['title', 'description', 'venue', 'price'] as const) {
+      if (changes[k] !== undefined) set[k] = changes[k]
+    }
+    if (changes.date !== undefined) set.date = new Date(changes.date)
+
+    const filter: Record<string, unknown> = { _id: eventId }
+    const pipeline: Record<string, unknown>[] = Object.keys(set).length ? [{ $set: set }] : []
+    if (changes.totalSeats !== undefined) {
+      const total = changes.totalSeats
+      const taken = { $subtract: ['$totalSeats', '$availableSeats'] }
+      filter.$expr = { $gte: [total, taken] }
+      // availableSeats first: it reads the old totalSeats
+      pipeline.unshift(
+        { $set: { availableSeats: { $subtract: [total, taken] } } },
+        { $set: { totalSeats: total } },
+      )
+    }
+    if (!pipeline.length) return this.get(eventId)
+    const updated = await this.eventModel.findOneAndUpdate(filter, pipeline, { new: true })
+    if (updated) return toEventDto(updated)
+    const event = await this.eventModel.findById(eventId)
+    if (!event) throw rpcError(404, 'Event not found')
+    throw rpcError(
+      409,
+      `totalSeats can't go below the ${event.totalSeats - event.availableSeats} seat(s) already taken`,
+    )
+  }
+
+  /** Only events with no seats held can be deleted (booking history keeps its snapshot). */
+  async remove(eventId: string): Promise<{ deleted: true }> {
+    assertObjectId(eventId, 'event id')
+    const res = await this.eventModel.deleteOne({
+      _id: eventId,
+      $expr: { $eq: ['$availableSeats', '$totalSeats'] },
+    })
+    if (res.deletedCount) return { deleted: true }
+    if (!(await this.eventModel.exists({ _id: eventId }))) throw rpcError(404, 'Event not found')
+    throw rpcError(409, 'Event has seats taken: it can no longer be deleted')
   }
 
   /**
