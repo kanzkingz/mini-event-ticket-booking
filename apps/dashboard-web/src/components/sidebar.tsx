@@ -8,7 +8,6 @@ const MENU = [
   { href: '/events', label: 'Events', icon: '🎫' },
   { href: '/bookings', label: 'Bookings', icon: '🧾' },
   { href: '/users', label: 'Users', icon: '👥' },
-  { href: '/profile', label: 'My profile', icon: '🙂' },
 ]
 
 export function Sidebar({ logout }: { logout: () => Promise<void> }) {

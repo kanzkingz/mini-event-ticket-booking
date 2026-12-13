@@ -1,17 +1,25 @@
 import type { Metadata } from 'next'
 
-import { PageHeader } from '@/components/ui'
+import { logoutAction } from '@/app/actions'
 import { ProfileCard } from '@/components/profile-card'
+import { GridIcon, ProfileMenu, UserIcon } from '@/components/profile-menu'
 import { requireAdmin } from '@/lib/session'
 
 export const metadata: Metadata = { title: 'My profile · Admin' }
 
-/** Just the profile card: the sidebar already does navigation and log out. */
+/** Same two-column layout as web's /profile (and the CRUD project's profile pages). */
 export default async function ProfilePage() {
   const admin = await requireAdmin()
   return (
-    <div className="max-w-3xl space-y-6">
-      <PageHeader title="My profile" subtitle="Your admin account details" />
+    <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,9fr)]">
+      <ProfileMenu
+        user={admin}
+        logout={logoutAction}
+        items={[
+          { href: '/profile', label: 'My profile', icon: <UserIcon />, active: true },
+          { href: '/', label: 'Overview', icon: <GridIcon /> },
+        ]}
+      />
       <ProfileCard user={admin} />
     </div>
   )
