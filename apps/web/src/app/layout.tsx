@@ -1,0 +1,65 @@
+import type { Metadata } from 'next'
+import Link from 'next/link'
+
+import { logoutAction } from './actions'
+import './globals.css'
+import { getUser } from '@/lib/session'
+
+export const metadata: Metadata = {
+  title: 'Mini Event Tickets',
+  description: 'Book tickets for small events',
+}
+
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const user = await getUser().catch(() => null)
+  return (
+    <html lang="en">
+      <body className="min-h-screen">
+        <header className="border-b border-[var(--line)] bg-[var(--card)]">
+          <nav className="mx-auto flex max-w-5xl items-center gap-6 px-5 py-4">
+            <Link href="/" className="flex items-center gap-2 font-bold">
+              <span className="grid size-8 place-items-center rounded-lg bg-[var(--brand)] text-[var(--brand-ink)]">
+                🎟
+              </span>
+              Mini Event Tickets
+            </Link>
+            <div className="ml-auto flex items-center gap-5 text-sm">
+              <Link href="/" className="hover:text-[var(--brand)]">
+                Events
+              </Link>
+              {user ? (
+                <>
+                  <Link href="/bookings" className="hover:text-[var(--brand)]">
+                    My bookings
+                  </Link>
+                  <span className="text-[var(--muted)]">
+                    {user.name}
+                    {user.role === 'admin' && ' (admin)'}
+                  </span>
+                  <form action={logoutAction}>
+                    <button className="rounded-lg border border-[var(--line)] px-3 py-1.5 hover:bg-black/5">
+                      Log out
+                    </button>
+                  </form>
+                </>
+              ) : (
+                <>
+                  <Link href="/login" className="hover:text-[var(--brand)]">
+                    Log in
+                  </Link>
+                  <Link
+                    href="/register"
+                    className="rounded-lg bg-[var(--brand)] px-3 py-1.5 font-medium text-[var(--brand-ink)]"
+                  >
+                    Sign up
+                  </Link>
+                </>
+              )}
+            </div>
+          </nav>
+        </header>
+        <main className="mx-auto max-w-5xl px-5 py-10">{children}</main>
+      </body>
+    </html>
+  )
+}

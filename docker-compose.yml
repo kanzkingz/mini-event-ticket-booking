@@ -1,0 +1,75 @@
+# Everything in one command:  docker compose up --build   ->  http://localhost:3000
+# Infra only (for `pnpm dev`):  docker compose up -d mongodb redis
+x-backend: &backend
+  restart: unless-stopped
+  depends_on:
+    mongodb: { condition: service_healthy }
+    redis: { condition: service_healthy }
+
+services:
+  mongodb:
+    image: mongo:8
+    ports: ["27018:27017"] # 27018 on the host to avoid clashing with a local mongod
+    volumes: [mongo-data:/data/db]
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.runCommand({ ping: 1 })"]
+      interval: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports: ["6380:6379"] # 6380 on the host to avoid clashing with a local redis
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 10
+
+  auth-service:
+    <<: *backend
+    build: { context: ., dockerfile: docker/nest.Dockerfile, args: { APP: auth-service } }
+    environment:
+      MONGO_URL: mongodb://mongodb:27017
+      JWT_SECRET: ${JWT_SECRET:-change-me-dev-only}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+
+  event-service:
+    <<: *backend
+    build: { context: ., dockerfile: docker/nest.Dockerfile, args: { APP: event-service } }
+    environment:
+      MONGO_URL: mongodb://mongodb:27017
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+
+  booking-service:
+    <<: *backend
+    build: { context: ., dockerfile: docker/nest.Dockerfile, args: { APP: booking-service } }
+    environment:
+      MONGO_URL: mongodb://mongodb:27017
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      EVENT_SERVICE_HOST: event-service
+      NOTIFY_WEBHOOK_URL: ${NOTIFY_WEBHOOK_URL:-}
+
+  api-gateway:
+    build: { context: ., dockerfile: docker/nest.Dockerfile, args: { APP: api-gateway } }
+    restart: unless-stopped
+    depends_on: [auth-service, event-service, booking-service]
+    ports: ["4000:4000"]
+    environment:
+      JWT_SECRET: ${JWT_SECRET:-change-me-dev-only}
+      AUTH_SERVICE_HOST: auth-service
+      EVENT_SERVICE_HOST: event-service
+      BOOKING_SERVICE_HOST: booking-service
+      CORS_ORIGIN: http://localhost:3000
+
+  web:
+    build: { context: ., dockerfile: docker/web.Dockerfile }
+    restart: unless-stopped
+    depends_on: [api-gateway]
+    ports: ["3000:3000"]
+    environment:
+      API_URL: http://api-gateway:4000/api
+
+volumes:
+  mongo-data:
