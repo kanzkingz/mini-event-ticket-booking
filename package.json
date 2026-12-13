@@ -4,11 +4,15 @@
   "version": "1.0.0",
   "description": "Mini event ticket booking: Next.js + NestJS microservices (TCP + Redis Pub/Sub) + MongoDB",
   "scripts": {
+    "install:all": "pnpm install",
     "build:shared": "pnpm --filter @mini/shared build",
-    "build": "pnpm build:shared && pnpm -r --filter=!@mini/shared build",
+    "build:all": "pnpm build:shared && pnpm --filter auth-service build && pnpm --filter event-service build && pnpm --filter booking-service build && pnpm --filter api-gateway build && pnpm --filter web build",
     "infra:up": "docker compose up -d mongodb redis",
     "infra:down": "docker compose down",
-    "dev": "pnpm build:shared && concurrently -k -n auth,event,booking,gateway,web -c magenta,blue,cyan,yellow,green \"pnpm --filter auth-service start:dev\" \"pnpm --filter event-service start:dev\" \"pnpm --filter booking-service start:dev\" \"pnpm --filter api-gateway start:dev\" \"pnpm --filter web dev\"",
+    "dev": "pnpm build:shared && concurrently -k -n auth-service,event-service,booking-service,api-gateway,web -c magenta,blue,cyan,yellow,green \"pnpm --filter auth-service start:dev\" \"pnpm --filter event-service start:dev\" \"pnpm --filter booking-service start:dev\" \"pnpm --filter api-gateway start:dev\" \"pnpm --filter web dev\"",
+    "tabs": "bash scripts/open-terminals.sh",
+    "tabs:backend": "bash scripts/open-terminals.sh backend",
+    "tabs:frontend": "bash scripts/open-terminals.sh frontend",
     "test:oversell": "node scripts/oversell-test.mjs"
   },
   "devDependencies": {

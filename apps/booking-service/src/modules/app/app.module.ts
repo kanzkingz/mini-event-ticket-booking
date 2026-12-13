@@ -10,7 +10,7 @@ import { NotifyModule } from '../notify/notify.module'
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
-      envFilePath: ['.env', '../../.env'],
+      envFilePath: '.env',
       load: [configuration],
     }),
     MongooseModule.forRootAsync({
