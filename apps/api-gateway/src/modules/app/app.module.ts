@@ -7,7 +7,7 @@ import { CLIENTS } from '@mini/shared'
 
 import configuration from '../../config/configuration'
 import { RpcToHttpExceptionFilter } from '../../filters/rpc-to-http-exception.filter'
-import { makeTCPClient } from '../../microservice.providers'
+import { makeRMQClient, makeTCPClient } from '../../microservice.providers'
 import { AdminController } from '../admin/admin.controller'
 import { AuthController } from '../auth/auth.controller'
 import { JwtAuthGuard } from '../auth/jwt-auth.guard'
@@ -33,6 +33,9 @@ import { AppController } from './app.controller'
       makeTCPClient(CLIENTS.AUTH, 'auth'),
       makeTCPClient(CLIENTS.EVENT, 'event'),
       makeTCPClient(CLIENTS.BOOKING, 'booking'),
+      makeRMQClient(CLIENTS.AUTH_RMQ, 'auth'),
+      makeRMQClient(CLIENTS.EVENT_RMQ, 'event'),
+      makeRMQClient(CLIENTS.BOOKING_RMQ, 'booking'),
     ]),
   ],
   controllers: [AppController, AuthController, EventController, BookingController, AdminController],

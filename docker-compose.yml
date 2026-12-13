@@ -1,10 +1,11 @@
 # Everything in one command:  docker compose up --build   ->  http://localhost:3000
-# Infra only (for `pnpm dev`):  docker compose up -d mongodb redis
+# Infra only (for `pnpm dev`):  docker compose up -d mongodb redis rabbitmq
 x-backend: &backend
   restart: unless-stopped
   depends_on:
     mongodb: { condition: service_healthy }
     redis: { condition: service_healthy }
+    rabbitmq: { condition: service_healthy }
 
 services:
   mongodb:
@@ -24,10 +25,20 @@ services:
       interval: 5s
       retries: 10
 
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    # 5673/15673 on the host to avoid clashing with a local rabbitmq
+    ports: ["5673:5672", "15673:15672"]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      retries: 20
+
   auth-service:
     <<: *backend
     build: { context: ., dockerfile: docker/nest.Dockerfile, args: { APP: auth-service } }
     environment:
+      RABBITMQ_URL: amqp://rabbitmq:5672
       MONGO_URL: mongodb://mongodb:27017
       JWT_SECRET: ${JWT_SECRET:-change-me-dev-only}
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}
@@ -37,6 +48,7 @@ services:
     <<: *backend
     build: { context: ., dockerfile: docker/nest.Dockerfile, args: { APP: event-service } }
     environment:
+      RABBITMQ_URL: amqp://rabbitmq:5672
       MONGO_URL: mongodb://mongodb:27017
       REDIS_HOST: redis
       REDIS_PORT: 6379
@@ -45,6 +57,7 @@ services:
     <<: *backend
     build: { context: ., dockerfile: docker/nest.Dockerfile, args: { APP: booking-service } }
     environment:
+      RABBITMQ_URL: amqp://rabbitmq:5672
       MONGO_URL: mongodb://mongodb:27017
       REDIS_HOST: redis
       REDIS_PORT: 6379
@@ -57,6 +70,7 @@ services:
     depends_on: [auth-service, event-service, booking-service]
     ports: ["4000:4000"]
     environment:
+      RABBITMQ_URL: amqp://rabbitmq:5672
       JWT_SECRET: ${JWT_SECRET:-change-me-dev-only}
       AUTH_SERVICE_HOST: auth-service
       EVENT_SERVICE_HOST: event-service

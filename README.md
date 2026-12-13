@@ -1,6 +1,6 @@
 # Mini Event Ticket Booking
 
-A small event ticketing system: **Next.js (App Router)**, an **API Gateway**, three **NestJS microservices**, and **MongoDB** with one database per service. Services talk over **TCP** for request-response and over **Redis Pub/Sub** for events.
+A small event ticketing system: **Next.js (App Router)**, an **API Gateway**, three **NestJS microservices**, and **MongoDB** with one database per service. The gateway sends **reads (GET) over TCP** and **writes (POST/PATCH/DELETE) over RabbitMQ**. Services publish events over **Redis Pub/Sub**.
 
 ```
 Browser ──HTTP──▶ web (Next.js, :3000)            JWT kept in an HTTP-only cookie; Server Components + Server Actions
@@ -8,7 +8,7 @@ Browser ──HTTP──▶ web (Next.js, :3000)            JWT kept in an HTTP-
                      │ HTTP (server-side only)
                      ▼
                api-gateway (:4000/api)       JWT guard · ValidationPipe · RpcException → HTTP filter · Swagger /docs
-              ┌──────┼──────────────┐ TCP
+              ┌──────┼──────────────┐ GET → TCP · POST/PATCH/DELETE → RabbitMQ (auth_queue / event_queue / booking_queue)
               ▼      ▼              ▼
      auth-service  event-service  booking-service
        (:4001)       (:4002)        (:4003)
@@ -23,20 +23,20 @@ Browser ──HTTP──▶ web (Next.js, :3000)            JWT kept in an HTTP-
 |---|---|---|---|
 | `apps/web` | Event list (Server Component), event detail + booking, login/register, my bookings | HTTP → gateway | – |
 | `apps/dashboard-web` | Admin dashboard: overview stats and charts, create/edit/delete events, every booking (filter by status or event), users | HTTP → gateway | – |
-| `apps/api-gateway` | Single entry point, JWT check, routes to services, maps errors to HTTP | HTTP in / TCP out | – |
-| `apps/auth-service` | Register, login, issue JWT, profile | TCP | `auth_db.users` |
-| `apps/event-service` | List/get/create events, **atomic seat reservation**, release seats | TCP + Redis sub | `event_db.events` |
-| `apps/booking-service` | Bookings (PENDING → CONFIRMED/FAILED), emits `booking.*`, Notify consumer | TCP + Redis pub/sub | `booking_db.bookings` |
+| `apps/api-gateway` | Single entry point, JWT check, routes to services, maps errors to HTTP | HTTP in / TCP (reads) + RabbitMQ (writes) out | – |
+| `apps/auth-service` | Register, login, issue JWT, profile, roles | TCP + RMQ | `auth_db.users` |
+| `apps/event-service` | List/get/create events, **atomic seat reservation**, release seats | TCP + RMQ + Redis sub | `event_db.events` |
+| `apps/booking-service` | Bookings (PENDING → CONFIRMED/FAILED), emits `booking.*`, Notify consumer | TCP + RMQ + Redis pub/sub | `booking_db.bookings` |
 | `packages/shared` | Message patterns, DTO/interface types shared by every app | – | – |
 
 ---
 
 ## 🚀 Quick start
 
-📋 **You need:** Node.js 20+, pnpm (`corepack enable`), and Docker (or your own MongoDB and Redis).
+📋 **You need:** Node.js 20+, pnpm (`corepack enable`), and Docker (or your own MongoDB, Redis and RabbitMQ).
 
 ```bash
-# 1. Start MongoDB (:27018) and Redis (:6380)
+# 1. Start MongoDB (:27018), Redis (:6380) and RabbitMQ (:5673, UI :15673)
 pnpm infra:up
 
 # 2. Install everything (pnpm workspace, one lockfile at the root)
@@ -49,6 +49,8 @@ for d in web dashboard-web; do cp apps/$d/.env.example apps/$d/.env.local; done
 # 4. Run all six apps
 pnpm dev
 ```
+
+**Without Docker:** skip step 1 and use local MongoDB and Redis, for example `brew services start mongodb-community redis rabbitmq`. Then set these in the service `.env` files: `MONGO_URL=mongodb://localhost:27017`, `REDIS_PORT=6379` and `RABBITMQ_URL=amqp://localhost:5672`.
 
 Then open:
 
@@ -76,7 +78,7 @@ Run these from the project root.
 | Command | What it does |
 | --- | --- |
 | `pnpm install` | Install dependencies for every app |
-| `pnpm infra:up` / `pnpm infra:down` | Start / stop MongoDB and Redis in Docker |
+| `pnpm infra:up` / `pnpm infra:down` | Start / stop MongoDB, Redis and RabbitMQ in Docker |
 | `pnpm dev` | Run all six apps in this terminal |
 | `pnpm tabs` | Open one terminal tab per app (macOS) |
 | `pnpm tabs:backend` | Tabs for the four NestJS apps only |
@@ -101,7 +103,7 @@ It sends 60 concurrent bookings at a 10-seat event and asserts that exactly 10 s
 
 ## Booking flow
 
-1. `POST /api/bookings {eventId, quantity}` goes from the gateway to booking-service over TCP.
+1. `POST /api/bookings {eventId, quantity}` goes from the gateway to booking-service over RabbitMQ (`booking_queue`).
 2. booking-service sends `event.reserve_seats` to event-service over TCP, which runs one atomic update:
    ```js
    findOneAndUpdate(
@@ -119,14 +121,21 @@ It sends 60 concurrent bookings at a 10-seat event and asserts that exactly 10 s
 
 ## Message patterns
 
+Every service listens on both TCP and its own RabbitMQ queue, and the same `@MessagePattern` handlers serve both. The transport is picked by the caller:
+
 | Pattern | Kind | Handler |
 |---|---|---|
-| `auth.register` / `auth.login` / `auth.profile` / `auth.list_users` / `auth.find_users` | request-response (TCP) | auth-service |
-| `event.list` / `event.get` / `event.create` / `event.update` / `event.delete` | request-response (TCP) | event-service |
-| `event.reserve_seats` / `event.release_seats` | request-response (TCP) | event-service |
-| `booking.create` / `booking.list_mine` / `booking.get` / `booking.pay` / `booking.list_all` / `booking.stats` | request-response (TCP) | booking-service |
+| `auth.profile` / `auth.list_users` / `auth.find_users` | request-response (TCP), from GET routes | auth-service |
+| `auth.register` / `auth.login` / `auth.set_roles` | request-response (RabbitMQ `auth_queue`), from POST/PATCH routes | auth-service |
+| `event.list` / `event.get` | request-response (TCP) | event-service |
+| `event.create` / `event.update` / `event.delete` | request-response (RabbitMQ `event_queue`) | event-service |
+| `event.reserve_seats` / `event.release_seats` | request-response (TCP, service-to-service) | event-service |
+| `booking.list_mine` / `booking.get` / `booking.list_all` / `booking.stats` | request-response (TCP) | booking-service |
+| `booking.create` / `booking.pay` | request-response (RabbitMQ `booking_queue`) | booking-service |
 | `booking.created` / `booking.confirmed` | event (Redis) | booking-service Notify |
 | `booking.failed` | event (Redis) | booking-service Notify + event-service (release seats) |
+
+> RabbitMQ queues use `messageTtl: 5000`, which matches the gateway's RPC timeout. If a service is down, a write expires in the queue instead of running later, after the client has already received a 504.
 
 ## Error handling
 

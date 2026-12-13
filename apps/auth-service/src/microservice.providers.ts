@@ -4,6 +4,7 @@ import {
   MicroserviceOptions,
   Transport,
 } from '@nestjs/microservices'
+import { RMQ_QUEUE_OPTIONS } from '@mini/shared'
 
 /** TCP server options (request-response). */
 export const makeTCPService = (port: number): MicroserviceOptions => ({
@@ -15,6 +16,12 @@ export const makeTCPService = (port: number): MicroserviceOptions => ({
 export const makeRedisService = (config: ConfigService): MicroserviceOptions => ({
   transport: Transport.REDIS,
   options: config.getOrThrow('redis'),
+})
+
+/** RabbitMQ consumer options (request-response over the service's own queue). */
+export const makeRMQService = (config: ConfigService): MicroserviceOptions => ({
+  transport: Transport.RMQ,
+  options: { ...config.getOrThrow('rmq'), queueOptions: RMQ_QUEUE_OPTIONS },
 })
 
 /** TCP client to another service; host/port come from config key `services.<key>`. */

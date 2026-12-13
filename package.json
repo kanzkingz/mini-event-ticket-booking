@@ -7,7 +7,7 @@
     "install:all": "pnpm install",
     "build:shared": "pnpm --filter @mini/shared build",
     "build:all": "pnpm build:shared && pnpm --filter auth-service build && pnpm --filter event-service build && pnpm --filter booking-service build && pnpm --filter api-gateway build && pnpm --filter web build && pnpm --filter dashboard-web build",
-    "infra:up": "docker compose up -d mongodb redis",
+    "infra:up": "docker compose up -d mongodb redis rabbitmq",
     "infra:down": "docker compose down",
     "dev": "pnpm build:shared && concurrently -k -n auth-service,event-service,booking-service,api-gateway,web,dashboard-web -c magenta,blue,cyan,yellow,green,red \"pnpm --filter auth-service start:dev\" \"pnpm --filter event-service start:dev\" \"pnpm --filter booking-service start:dev\" \"pnpm --filter api-gateway start:dev\" \"pnpm --filter web dev\" \"pnpm --filter dashboard-web dev\"",
     "tabs": "bash scripts/open-terminals.sh",

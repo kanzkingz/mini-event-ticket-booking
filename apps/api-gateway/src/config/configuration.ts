@@ -1,8 +1,14 @@
+import { QUEUES } from '@mini/shared'
+
 export default () => ({
   port: parseInt(process.env.PORT ?? '', 10) || 4000,
   corsOrigin: (process.env.CORS_ORIGIN || 'http://localhost:3000').split(','),
   authentication: {
     secret: process.env.JWT_SECRET || 'change-me-dev-only',
+  },
+  rmq: {
+    urls: [process.env.RABBITMQ_URL || 'amqp://localhost:5672'],
+    queues: { auth: QUEUES.AUTH, event: QUEUES.EVENT, booking: QUEUES.BOOKING },
   },
   services: {
     auth: {

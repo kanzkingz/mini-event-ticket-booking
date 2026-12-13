@@ -1,4 +1,10 @@
+import { QUEUES } from '@mini/shared'
+
 export default () => ({
+  rmq: {
+    urls: [process.env.RABBITMQ_URL || 'amqp://localhost:5672'],
+    queue: QUEUES.EVENT,
+  },
   tcpPort: parseInt(process.env.TCP_PORT ?? '', 10) || 4002,
   database: {
     uri: process.env.MONGO_URL || 'mongodb://localhost:27018',

@@ -11,19 +11,23 @@ import { LoginDto, RegisterDto } from './dto/auth.dto'
 @ApiTags('auth')
 @Controller('auth')
 export class AuthController {
-  constructor(@Inject(CLIENTS.AUTH) private readonly authClient: ClientProxy) {}
+  // reads (GET) over TCP, writes (POST/PATCH/DELETE) over RabbitMQ
+  constructor(
+    @Inject(CLIENTS.AUTH) private readonly authClient: ClientProxy,
+    @Inject(CLIENTS.AUTH_RMQ) private readonly authRmq: ClientProxy,
+  ) {}
 
   @Public()
   @Post('register')
   register(@Body() dto: RegisterDto) {
-    return call<AuthResult>(this.authClient, AUTH.REGISTER, dto)
+    return call<AuthResult>(this.authRmq, AUTH.REGISTER, dto)
   }
 
   @Public()
   @Post('login')
   @HttpCode(200)
   login(@Body() dto: LoginDto) {
-    return call<AuthResult>(this.authClient, AUTH.LOGIN, dto)
+    return call<AuthResult>(this.authRmq, AUTH.LOGIN, dto)
   }
 
   @ApiBearerAuth()

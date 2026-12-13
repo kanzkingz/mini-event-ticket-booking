@@ -4,6 +4,10 @@ import {
   MicroserviceOptions,
   Transport,
 } from '@nestjs/microservices'
+import { RMQ_QUEUE_OPTIONS } from '@mini/shared'
+
+/** Reconnect if Redis drops or restarts while running. (Startup still fails fast if Redis is down.) */
+const REDIS_RETRY = { retryAttempts: Number.MAX_SAFE_INTEGER, retryDelay: 2000 }
 
 /** TCP server options (request-response). */
 export const makeTCPService = (port: number): MicroserviceOptions => ({
@@ -14,7 +18,13 @@ export const makeTCPService = (port: number): MicroserviceOptions => ({
 /** Redis Pub/Sub subscriber options (event-driven). */
 export const makeRedisService = (config: ConfigService): MicroserviceOptions => ({
   transport: Transport.REDIS,
-  options: config.getOrThrow('redis'),
+  options: { ...config.getOrThrow('redis'), ...REDIS_RETRY },
+})
+
+/** RabbitMQ consumer options (request-response over the service's own queue). */
+export const makeRMQService = (config: ConfigService): MicroserviceOptions => ({
+  transport: Transport.RMQ,
+  options: { ...config.getOrThrow('rmq'), queueOptions: RMQ_QUEUE_OPTIONS },
 })
 
 /** TCP client to another service; host/port come from config key `services.<key>`. */
@@ -36,6 +46,6 @@ export const makeRedisClient = (name: string): ClientsProviderAsyncOptions => ({
   inject: [ConfigService],
   useFactory: (config: ConfigService) => ({
     transport: Transport.REDIS,
-    options: config.getOrThrow('redis'),
+    options: { ...config.getOrThrow('redis'), ...REDIS_RETRY },
   }),
 })

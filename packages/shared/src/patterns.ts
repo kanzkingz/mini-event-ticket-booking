@@ -40,4 +40,22 @@ export const CLIENTS = {
   EVENT: 'EVENT_SERVICE',
   BOOKING: 'BOOKING_SERVICE',
   BUS: 'EVENT_BUS',
+  // RabbitMQ clients: the gateway sends writes (POST/PATCH/DELETE) here, reads go over TCP
+  AUTH_RMQ: 'AUTH_SERVICE_RMQ',
+  EVENT_RMQ: 'EVENT_SERVICE_RMQ',
+  BOOKING_RMQ: 'BOOKING_SERVICE_RMQ',
 } as const;
+
+/** One RabbitMQ queue per service. */
+export const QUEUES = {
+  AUTH: 'auth_queue',
+  EVENT: 'event_queue',
+  BOOKING: 'booking_queue',
+} as const;
+
+/**
+ * Must match on both sides (RabbitMQ rejects a queue re-declared with other args).
+ * messageTtl = the gateway's RPC timeout: if a service is down, a write expires
+ * instead of running later after the client already got a 504.
+ */
+export const RMQ_QUEUE_OPTIONS = { durable: true, messageTtl: 5000 } as const;

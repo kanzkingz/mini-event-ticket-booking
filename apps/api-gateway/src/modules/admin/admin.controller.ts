@@ -27,6 +27,7 @@ export class AdminController {
     @Inject(CLIENTS.AUTH) private readonly authClient: ClientProxy,
     @Inject(CLIENTS.EVENT) private readonly eventClient: ClientProxy,
     @Inject(CLIENTS.BOOKING) private readonly bookingClient: ClientProxy,
+    @Inject(CLIENTS.AUTH_RMQ) private readonly authRmq: ClientProxy, // writes go over RabbitMQ
   ) {}
 
   @Get('overview')
@@ -64,6 +65,6 @@ export class AdminController {
 
   @Patch('users/:id/roles')
   setRoles(@Param('id') id: string, @Body() dto: SetRolesDto, @CurrentUser() me: JwtPayload) {
-    return call<UserDto>(this.authClient, AUTH.SET_ROLES, { userId: id, roles: dto.roles, actorId: me.sub })
+    return call<UserDto>(this.authRmq, AUTH.SET_ROLES, { userId: id, roles: dto.roles, actorId: me.sub })
   }
 }

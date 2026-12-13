@@ -12,11 +12,15 @@ import { CreateBookingDto, PayBookingDto } from './dto/booking.dto'
 @ApiBearerAuth()
 @Controller('bookings')
 export class BookingController {
-  constructor(@Inject(CLIENTS.BOOKING) private readonly bookingClient: ClientProxy) {}
+  // reads (GET) over TCP, writes (POST/PATCH/DELETE) over RabbitMQ
+  constructor(
+    @Inject(CLIENTS.BOOKING) private readonly bookingClient: ClientProxy,
+    @Inject(CLIENTS.BOOKING_RMQ) private readonly bookingRmq: ClientProxy,
+  ) {}
 
   @Post()
   create(@CurrentUser() user: JwtPayload, @Body() dto: CreateBookingDto) {
-    return call<BookingDto>(this.bookingClient, BOOKINGS.CREATE, { userId: user.sub, ...dto })
+    return call<BookingDto>(this.bookingRmq, BOOKINGS.CREATE, { userId: user.sub, ...dto })
   }
 
   @Get()
@@ -36,7 +40,7 @@ export class BookingController {
     @Param('id') bookingId: string,
     @Body() dto: PayBookingDto,
   ) {
-    return call<BookingDto>(this.bookingClient, BOOKINGS.PAY, {
+    return call<BookingDto>(this.bookingRmq, BOOKINGS.PAY, {
       userId: user.sub,
       bookingId,
       success: dto.success,
