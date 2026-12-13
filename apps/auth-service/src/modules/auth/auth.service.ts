@@ -14,6 +14,7 @@ import type {
   RegisterPayload,
   Role,
   SetRolesPayload,
+  UpdateProfilePayload,
   UserDto,
 } from '@mini/shared'
 
@@ -94,8 +95,29 @@ export class AuthService implements OnModuleInit {
 
   async findUsers(ids: string[]): Promise<UserDto[]> {
     const valid = [...new Set(ids)].filter((id) => Types.ObjectId.isValid(id))
-    const users = await this.userModel.find({ _id: { $in: valid } })
+    // name/email only are needed by callers: skip the avatar data URL
+    const users = await this.userModel.find({ _id: { $in: valid } }).select('-avatar')
     return users.map(toUserDto)
+  }
+
+  /** Edit own profile. Only the fields sent change; email stays unique (409). */
+  async updateProfile({ userId, ...fields }: UpdateProfilePayload): Promise<UserDto> {
+    assertObjectId(userId, 'user id')
+    const set = Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined))
+    if ('email' in set) {
+      set.email = String(set.email).toLowerCase()
+      if (await this.userModel.exists({ email: set.email, _id: { $ne: userId } })) {
+        throw rpcError(409, 'Email is already registered')
+      }
+    }
+    try {
+      const user = await this.userModel.findByIdAndUpdate(userId, { $set: set }, { new: true, runValidators: true })
+      if (!user) throw rpcError(404, 'User not found')
+      return toUserDto(user)
+    } catch (e: any) {
+      if (e?.code === 11000) throw rpcError(409, 'Email is already registered')
+      throw e
+    }
   }
 
   /** Replace a user's roles. An admin can't drop their own admin role (avoids locking everyone out). */

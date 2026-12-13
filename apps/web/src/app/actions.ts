@@ -1,6 +1,6 @@
 'use server'
 
-import type { AuthResult, BookingDto } from '@mini/shared'
+import type { AuthResult, BookingDto, UserDto } from '@mini/shared'
 import { revalidatePath } from 'next/cache'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
@@ -85,4 +85,15 @@ export async function payAction(bookingId: string, success: boolean): Promise<Fo
   }
   revalidatePath('/bookings')
   return {}
+}
+
+/** PATCH /auth/me with only the changed fields. */
+export async function updateProfileAction(body: Record<string, string>): Promise<{ user?: UserDto; error?: string }> {
+  try {
+    const user = await api<UserDto>('/auth/me', { method: 'PATCH', body: JSON.stringify(body) })
+    revalidatePath('/', 'layout')
+    return { user }
+  } catch (e) {
+    return { error: errorOf(e) }
+  }
 }

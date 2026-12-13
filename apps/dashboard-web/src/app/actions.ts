@@ -1,7 +1,7 @@
 'use server'
 
 import { ALL_ROLES, hasRole } from '@mini/shared'
-import type { AuthResult, EventDto, Role } from '@mini/shared'
+import type { AuthResult, EventDto, Role, UserDto } from '@mini/shared'
 import { revalidatePath } from 'next/cache'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
@@ -80,4 +80,15 @@ export async function setRolesAction(userId: string, _: FormState, form: FormDat
   }
   revalidatePath('/users')
   return {}
+}
+
+/** PATCH /auth/me with only the changed fields. */
+export async function updateProfileAction(body: Record<string, string>): Promise<{ user?: UserDto; error?: string }> {
+  try {
+    const user = await api<UserDto>('/auth/me', { method: 'PATCH', body: JSON.stringify(body) })
+    revalidatePath('/', 'layout')
+    return { user }
+  } catch (e) {
+    return { error: errorOf(e) }
+  }
 }

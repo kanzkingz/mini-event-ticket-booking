@@ -13,7 +13,8 @@ export async function requireAdmin(): Promise<UserDto> {
   try {
     user = await api<UserDto>('/auth/me')
   } catch (e) {
-    if (e instanceof ApiError && e.status === 401) redirect('/login')
+    // 404: the token belongs to a user that no longer exists (e.g. a reset database)
+    if (e instanceof ApiError && (e.status === 401 || e.status === 404)) redirect('/login')
     throw e
   }
   if (!hasRole(user, 'admin')) redirect('/login?error=not-admin')

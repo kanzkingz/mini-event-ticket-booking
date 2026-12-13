@@ -9,6 +9,10 @@ export interface UserDto {
   email: string;
   name: string;
   roles: Role[];
+  mobile?: string;
+  location?: string;
+  /** data:image/... URL (small, resized in the browser) */
+  avatar?: string;
   createdAt?: string;
 }
 
@@ -161,4 +165,14 @@ export interface SetRolesPayload {
   userId: string;
   roles: Role[];
   actorId: string;
+}
+
+/** Profile edit; an empty string clears mobile/location/avatar. */
+export interface UpdateProfilePayload {
+  userId: string;
+  name?: string;
+  email?: string;
+  mobile?: string;
+  location?: string;
+  avatar?: string;
 }

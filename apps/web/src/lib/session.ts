@@ -10,7 +10,8 @@ export async function getUser(): Promise<UserDto | null> {
   try {
     return await api<UserDto>('/auth/me')
   } catch (e) {
-    if (e instanceof ApiError && e.status === 401) return null
+    // 404: the token belongs to a user that no longer exists (e.g. a reset database)
+    if (e instanceof ApiError && (e.status === 401 || e.status === 404)) return null
     throw e
   }
 }

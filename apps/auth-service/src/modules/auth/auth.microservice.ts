@@ -1,7 +1,7 @@
 import { Controller } from '@nestjs/common'
 import { MessagePattern, Payload } from '@nestjs/microservices'
 import { AUTH } from '@mini/shared'
-import type { ListUsersQuery, LoginPayload, RegisterPayload, SetRolesPayload } from '@mini/shared'
+import type { ListUsersQuery, LoginPayload, RegisterPayload, SetRolesPayload, UpdateProfilePayload } from '@mini/shared'
 
 import { AuthService } from './auth.service'
 
@@ -37,5 +37,10 @@ export class AuthMicroservice {
   @MessagePattern(AUTH.SET_ROLES)
   setRoles(@Payload() payload: SetRolesPayload) {
     return this.authService.setRoles(payload)
+  }
+
+  @MessagePattern(AUTH.UPDATE_PROFILE)
+  updateProfile(@Payload() payload: UpdateProfilePayload) {
+    return this.authService.updateProfile(payload)
   }
 }

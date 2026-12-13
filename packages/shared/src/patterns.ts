@@ -6,6 +6,7 @@ export const AUTH = {
   LIST_USERS: 'auth.list_users',
   FIND_USERS: 'auth.find_users',
   SET_ROLES: 'auth.set_roles',
+  UPDATE_PROFILE: 'auth.update_profile',
 } as const;
 
 export const EVENTS = {

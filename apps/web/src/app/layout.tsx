@@ -4,6 +4,7 @@ import Link from 'next/link'
 
 import { logoutAction } from './actions'
 import './globals.css'
+import { Avatar } from '@/components/avatar'
 import { getUser } from '@/lib/session'
 
 export const metadata: Metadata = {
@@ -33,10 +34,14 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                   <Link href="/bookings" className="hover:text-[var(--brand)]">
                     My bookings
                   </Link>
-                  <span className="text-[var(--muted)]">
+                  <Link
+                    href="/profile"
+                    className="flex items-center gap-2 rounded-full py-1 pr-3 pl-1 text-[var(--muted)] hover:bg-black/5 hover:text-[var(--ink)]"
+                  >
+                    <Avatar user={user} className="size-7 text-xs" />
                     {user.name}
                     {hasRole(user, 'admin') && ' (admin)'}
-                  </span>
+                  </Link>
                   <form action={logoutAction}>
                     <button className="rounded-lg border border-[var(--line)] px-3 py-1.5 hover:bg-black/5">
                       Log out

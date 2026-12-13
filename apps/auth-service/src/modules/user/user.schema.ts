@@ -17,6 +17,15 @@ export class User {
   @Prop({ type: [{ type: String, enum: ALL_ROLES }], default: ['user'] })
   roles: Role[]
 
+  @Prop({ trim: true, default: '' })
+  mobile: string
+
+  @Prop({ trim: true, default: '' })
+  location: string
+
+  @Prop({ default: '' })
+  avatar: string
+
   createdAt: Date
 }
 
@@ -28,5 +37,8 @@ export const toUserDto = (u: UserDocument): UserDto => ({
   email: u.email,
   name: u.name,
   roles: u.roles,
+  mobile: u.mobile || undefined,
+  location: u.location || undefined,
+  avatar: u.avatar || undefined,
   createdAt: u.createdAt?.toISOString(),
 })

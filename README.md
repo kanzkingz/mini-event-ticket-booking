@@ -126,7 +126,7 @@ Every service listens on both TCP and its own RabbitMQ queue, and the same `@Mes
 | Pattern | Kind | Handler |
 |---|---|---|
 | `auth.profile` / `auth.list_users` / `auth.find_users` | request-response (TCP), from GET routes | auth-service |
-| `auth.register` / `auth.login` / `auth.set_roles` | request-response (RabbitMQ `auth_queue`), from POST/PATCH routes | auth-service |
+| `auth.register` / `auth.login` / `auth.set_roles` / `auth.update_profile` | request-response (RabbitMQ `auth_queue`), from POST/PATCH routes | auth-service |
 | `event.list` / `event.get` | request-response (TCP) | event-service |
 | `event.create` / `event.update` / `event.delete` | request-response (RabbitMQ `event_queue`) | event-service |
 | `event.reserve_seats` / `event.release_seats` | request-response (TCP, service-to-service) | event-service |
@@ -153,6 +153,7 @@ Every service listens on both TCP and its own RabbitMQ queue, and the same `@Mes
 |---|---|---|
 | POST | `/api/auth/register`, `/api/auth/login` | – |
 | GET | `/api/auth/me` | user |
+| PATCH | `/api/auth/me` `{ name?, email?, mobile?, location?, avatar? }` (avatar: image data URL, max ~100 KB; `""` clears) | user |
 | GET | `/api/events`, `/api/events/:id` | – |
 | POST | `/api/events` | admin |
 | POST / GET | `/api/bookings` | user |

@@ -41,7 +41,11 @@ export class JwtAuthGuard implements CanActivate {
     // so a revoked role takes effect at once instead of when the JWT expires.
     const required = this.reflector.getAllAndOverride<Role[]>(ROLES, targets)
     if (!required?.length) return true
-    const user = await call<UserDto>(this.authClient, AUTH.PROFILE, { userId: req.user.sub })
+    const user = await call<UserDto>(this.authClient, AUTH.PROFILE, { userId: req.user.sub }).catch((e) => {
+      // token for a user that no longer exists: treat as signed out
+      if (e?.statusCode === 404) throw new UnauthorizedException('User no longer exists')
+      throw e
+    })
     req.user.roles = user.roles
     if (!required.some((r) => user.roles.includes(r))) {
       throw new ForbiddenException('Insufficient role')
